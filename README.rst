@@ -20,6 +20,24 @@ An SMTP gateway for Apprise notifications.
 
 |docker| |commit| |checks|
 
+About this fork
+===============
+
+This is a maintained fork of `YoRyan/mailrise <https://github.com/YoRyan/mailrise>`_.
+The last upstream release on PyPI (1.4.0, 2023) pins old dependencies that no
+longer install on current Python versions, and the upstream code does not start
+with Apprise 2.x. Version 1.5.0 of this fork:
+
+* works with Apprise 2.x, aiosmtpd 1.4.6 and PyYAML 6.0.2+ on Python 3.10–3.14
+  (tested on 3.13, the version in Debian 13);
+* includes the upstream pull requests #171 (multipart/related bodies), #136
+  (``prefer_plain`` option), #149 (Docker build args) and #154 (CI bump);
+* adds end-to-end tests for ``json://`` and ``apprise://`` targets.
+
+See ``CHANGELOG.rst`` for details. Install it with::
+
+    pip install git+https://github.com/KubasGC/mailrise@v1.5.0
+
 Description
 ===========
 
@@ -111,14 +129,27 @@ Mailrise with one:
   rest of the filesystem.
 * TrueNAS SCALE runs containers as root by default. This breaks Mailrise, which
   is designed to run as a non-root container for enhanced security. Ensure the
-  container is running as user ``999`` and group ``999``.
+  container is running as the ``mailrise`` user. Images built from this
+  repository's Dockerfile use UID and GID ``1000`` by default; set the
+  ``PUID``, ``PGID`` and ``TZ`` build arguments to change the user, group and
+  time zone.
 
 
-From PyPI
----------
+From PyPI or Git
+----------------
 
-You can find Mailrise `on PyPI <https://pypi.org/project/mailrise/>`_. The
-minimum Python version is 3.8+.
+The upstream package `on PyPI <https://pypi.org/project/mailrise/>`_ is still
+version 1.4.0, which does not install on Python 3.13. Install this fork from
+Git instead, preferably into a virtual environment. The minimum Python version
+is 3.10::
+
+    python3 -m venv /opt/mailrise
+    /opt/mailrise/bin/pip install git+https://github.com/KubasGC/mailrise@v1.5.0
+
+With Apprise 2.x, ``apprise://`` URLs talk to Apprise API servers using the
+v2 protocol, which sends the configuration key in the ``X-Apprise-Config-ID``
+header. If your Apprise API server is older than 2.0, add ``?version=1`` to the
+URL, e.g. ``apprise://apprise.example.com/mykey?version=1``.
 
 Once installed, you should write a configuration file and then configure Mailrise
 to run as a service. Here is the suggested systemd unit file::
@@ -127,7 +158,7 @@ to run as a service. Here is the suggested systemd unit file::
     Description=Mailrise SMTP notification relay
     
     [Service]
-    ExecStart=/usr/local/bin/mailrise /etc/mailrise.conf
+    ExecStart=/opt/mailrise/bin/mailrise /etc/mailrise.conf
     
     [Install]
     WantedBy=multi-user.target
