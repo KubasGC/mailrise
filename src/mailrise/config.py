@@ -5,7 +5,6 @@ This is the YAML configuration parser for Mailrise.
 from __future__ import annotations
 
 import importlib.util
-import io
 import os
 import typing as typ
 from enum import Enum
@@ -101,7 +100,7 @@ class MailriseImportedCode(NamedTuple):
     authenticator: typ.Optional[AuthenticatorType] = None
 
 
-def load_config(logger: Logger, file: io.TextIOWrapper) -> MailriseConfig:
+def load_config(logger: Logger, file: typ.TextIO) -> MailriseConfig:
     """Loads configuration data from a YAML file.
 
     Args:
