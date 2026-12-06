@@ -5,7 +5,6 @@ This is the YAML configuration parser for Mailrise.
 from __future__ import annotations
 
 import importlib.util
-import io
 import os
 import typing as typ
 from enum import Enum
@@ -73,6 +72,8 @@ class MailriseConfig(NamedTuple):
         senders: A list of notification targets, each with a [key, sender]
             tuple, where key contains username and domain patterns that can be
             matched by fnmatch and sender is the Sender instance itself.
+        prefer_plain: Prefer the text/plain body over text/html when an email
+            carries both.
     """
     logger: Logger
     listen_host: str
@@ -83,6 +84,7 @@ class MailriseConfig(NamedTuple):
     smtp_hostname: typ.Optional[str]
     router: Router
     authenticator: typ.Optional[AuthenticatorType]
+    prefer_plain: bool = False
 
 
 class MailriseImportedCode(NamedTuple):
@@ -98,7 +100,7 @@ class MailriseImportedCode(NamedTuple):
     authenticator: typ.Optional[AuthenticatorType] = None
 
 
-def load_config(logger: Logger, file: io.TextIOWrapper) -> MailriseConfig:
+def load_config(logger: Logger, file: typ.TextIO) -> MailriseConfig:
     """Loads configuration data from a YAML file.
 
     Args:
@@ -115,6 +117,11 @@ def load_config(logger: Logger, file: io.TextIOWrapper) -> MailriseConfig:
         raise SystemExit(1)
 
     yml_listen = yml.get('listen', {})
+
+    prefer_plain = yml.get('prefer_plain', False)
+    if not isinstance(prefer_plain, bool):
+        logger.critical('prefer_plain must be a boolean, got: %s', prefer_plain)
+        raise SystemExit(1)
 
     yml_tls = yml.get('tls', {})
     # "off" is a boolean value in YAML, so it will get parsed as False.
@@ -158,7 +165,8 @@ def load_config(logger: Logger, file: io.TextIOWrapper) -> MailriseConfig:
         tls_keyfile=tls_keyfile,
         smtp_hostname=yml_smtp.get('hostname', None),
         router=router,
-        authenticator=authenticator
+        authenticator=authenticator,
+        prefer_plain=prefer_plain
     )
 
 

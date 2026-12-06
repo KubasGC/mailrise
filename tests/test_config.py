@@ -120,6 +120,36 @@ def test_mailrise_options() -> None:
         load_config(_logger, file)
 
 
+def test_prefer_plain() -> None:
+    """Tests the prefer_plain option."""
+    file = StringIO("""
+        configs:
+          test:
+            urls:
+              - json://localhost
+    """)
+    assert load_config(_logger, file).prefer_plain is False
+
+    file = StringIO("""
+        prefer_plain: true
+        configs:
+          test:
+            urls:
+              - json://localhost
+    """)
+    assert load_config(_logger, file).prefer_plain is True
+
+    with pytest.raises(SystemExit):
+        file = StringIO("""
+            prefer_plain: "maybe"
+            configs:
+              test:
+                urls:
+                  - json://localhost
+        """)
+        load_config(_logger, file)
+
+
 def test_config_keys() -> None:
     """Tests the config key parser with both string and full email formats."""
     with pytest.raises(SystemExit):
@@ -246,13 +276,8 @@ def test_env_var() -> None:
             sender = router.get_sender(key)
             assert sender is not None
             notifier = _make_notifier(sender.config_yaml)
-            # Missing type annotation for this property as of Dec 2022.
-            ap_servers = notifier.servers  # type: ignore
-            assert len(ap_servers) == 1
-            config = ap_servers[0]
-            servers = config.servers()
-            assert len(servers) == 1
-            assert servers[0].url().startswith('json://localhost')
+            assert len(notifier) == 1
+            assert notifier[0].url().startswith('json://localhost')
 
     with pytest.raises(SystemExit):
         file = StringIO("""

@@ -30,19 +30,6 @@ class AppriseNotifyFailure(Exception):
     """
 
 
-class UnreadableMultipart(Exception):
-    """Exception raised for multipart messages that can't be parsed.
-
-    Attributes:
-        message: The multipart email part.
-    """
-    message: StdlibEmailMessage
-
-    def __init__(self, message: StdlibEmailMessage) -> None:
-        super().__init__(self)
-        self.message = message
-
-
 class AppriseHandler(typ.NamedTuple):
     """The aiosmtpd handler for Mailrise. Dispatches Apprise notifications.
 
@@ -68,13 +55,8 @@ class AppriseHandler(typ.NamedTuple):
         parser = BytesParser(policy=email.policy.default) # type: ignore
         message = parser.parsebytes(envelope.content)
         assert isinstance(message, StdlibEmailMessage)
-        try:
-            notification = _parsemessage(message, envelope)
-        except UnreadableMultipart as mpe:
-            subparts = \
-                ' '.join(part.get_content_type() for part in mpe.message.iter_parts())
-            self.config.logger.error('Failed to parse %s message: [ %s ]',
-                                     mpe.message.get_content_type(), subparts)
+        notification = _parsemessage(
+            message, envelope, prefer_plain=self.config.prefer_plain)
         self.config.logger.info('Accepted email: %s', _logmessage(notification))
 
         try:
@@ -97,27 +79,27 @@ class AppriseHandler(typ.NamedTuple):
         return '250 OK'
 
 
-def _parsemessage(msg: StdlibEmailMessage, envelope: Envelope) -> r.EmailMessage:
+def _parsemessage(msg: StdlibEmailMessage, envelope: Envelope,
+                  prefer_plain: bool = False) -> r.EmailMessage:
     """Parses an email message into an `EmailNotification`.
 
     Args:
         msg: The email message.
+        envelope: The SMTP envelope, which supplies the recipients.
+        prefer_plain: If True, prefer the text/plain body part over text/html
+            when the message carries both.
 
     Returns:
         The `EmailNotification` instance.
     """
-    py_body_part = msg.get_body()
+    if prefer_plain:
+        py_body_part = msg.get_body(preferencelist=('plain', 'html'))
+    else:
+        py_body_part = msg.get_body(preferencelist=('html', 'plain'))
     body: typ.Optional[tuple[str, apprise.NotifyFormat]]
     if isinstance(py_body_part, StdlibEmailMessage):
-        body_part: StdlibEmailMessage
-        try:
-            py_body_part.get_content()
-        except KeyError:  # stdlib failed to read the content, which means multipart
-            body_part = _getmultiparttext(py_body_part)
-        else:
-            body_part = py_body_part
-        body_content = contentmanager.raw_data_manager.get_content(body_part)
-        is_html = body_part.get_content_subtype() == 'html'
+        body_content = contentmanager.raw_data_manager.get_content(py_body_part)
+        is_html = py_body_part.get_content_subtype() == 'html'
         body = (body_content.strip(),
                 apprise.NotifyFormat.HTML if is_html else apprise.NotifyFormat.TEXT)
     else:
@@ -134,23 +116,6 @@ def _parsemessage(msg: StdlibEmailMessage, envelope: Envelope) -> r.EmailMessage
         body_format=body[1] if body else apprise.NotifyFormat.TEXT,
         attachments=attachments
     )
-
-
-def _getmultiparttext(msg: StdlibEmailMessage) -> StdlibEmailMessage:
-    """Search for the textual body part of a multipart email."""
-    content_type = msg.get_content_type()
-    if content_type in ('multipart/related', 'multipart/alternative'):
-        parts = list(msg.iter_parts())
-        # Look for these types of parts in descending order.
-        for parttype in ('multipart/alternative', 'multipart/related',
-                         'text/html', 'text/plain'):
-            found = \
-                next((p for p in parts if isinstance(p, StdlibEmailMessage)
-                     and p.get_content_type() == parttype), None)
-            if found is not None:
-                return _getmultiparttext(found)
-        raise UnreadableMultipart(msg)
-    return msg
 
 
 def _parseattachment(part: StdlibEmailMessage) -> r.EmailAttachment:

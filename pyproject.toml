@@ -1,11 +1,8 @@
 [build-system]
-# AVOID CHANGING REQUIRES: IT WILL BE UPDATED BY PYSCAFFOLD!
-requires = ["setuptools>=46.1.0", "setuptools_scm[toml]>=5", "wheel"]
+# The version is set statically in setup.cfg, so setuptools_scm is not needed
+# and installs from a source archive without git metadata work too.
+requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
-
-[tool.setuptools_scm]
-# See configuration details in https://github.com/pypa/setuptools_scm
-version_scheme = "no-guess-dev"
 
 [[tool.mypy.overrides]]
 # Needed because Apprise doesn't include a py.typed file. Delete when it does.
