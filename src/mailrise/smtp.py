@@ -30,19 +30,6 @@ class AppriseNotifyFailure(Exception):
     """
 
 
-class UnreadableMultipart(Exception):
-    """Exception raised for multipart messages that can't be parsed.
-
-    Attributes:
-        message: The multipart email part.
-    """
-    message: StdlibEmailMessage
-
-    def __init__(self, message: StdlibEmailMessage) -> None:
-        super().__init__(self)
-        self.message = message
-
-
 class AppriseHandler(typ.NamedTuple):
     """The aiosmtpd handler for Mailrise. Dispatches Apprise notifications.
 
@@ -68,13 +55,8 @@ class AppriseHandler(typ.NamedTuple):
         parser = BytesParser(policy=email.policy.default) # type: ignore
         message = parser.parsebytes(envelope.content)
         assert isinstance(message, StdlibEmailMessage)
-        try:
-            notification = _parsemessage(message, envelope, self.config.prefer_plain)
-        except UnreadableMultipart as mpe:
-            subparts = \
-                ' '.join(part.get_content_type() for part in mpe.message.iter_parts())
-            self.config.logger.error('Failed to parse %s message: [ %s ]',
-                                     mpe.message.get_content_type(), subparts)
+        notification = _parsemessage(
+            message, envelope, prefer_plain=self.config.prefer_plain)
         self.config.logger.info('Accepted email: %s', _logmessage(notification))
 
         try:
@@ -97,11 +79,15 @@ class AppriseHandler(typ.NamedTuple):
         return '250 OK'
 
 
-def _parsemessage(msg: StdlibEmailMessage, envelope: Envelope, prefer_plain: bool) -> r.EmailMessage:
+def _parsemessage(msg: StdlibEmailMessage, envelope: Envelope,
+                  prefer_plain: bool = False) -> r.EmailMessage:
     """Parses an email message into an `EmailNotification`.
 
     Args:
         msg: The email message.
+        envelope: The SMTP envelope, which supplies the recipients.
+        prefer_plain: If True, prefer the text/plain body part over text/html
+            when the message carries both.
 
     Returns:
         The `EmailNotification` instance.

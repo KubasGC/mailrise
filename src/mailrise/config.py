@@ -66,7 +66,6 @@ class MailriseConfig(NamedTuple):
         logger: The logger, which is used to record interesting events.
         listen_host: The network address to listen on.
         listen_port: The network port to listen on.
-        prefer_plain: prefer text/plain over text/html email.
         tls_mode: The TLS encryption mode.
         tls_certfile: The path to the TLS certificate chain file.
         tls_keyfile: The path to the TLS key file.
@@ -74,17 +73,19 @@ class MailriseConfig(NamedTuple):
         senders: A list of notification targets, each with a [key, sender]
             tuple, where key contains username and domain patterns that can be
             matched by fnmatch and sender is the Sender instance itself.
+        prefer_plain: Prefer the text/plain body over text/html when an email
+            carries both.
     """
     logger: Logger
     listen_host: str
     listen_port: int
-    prefer_plain: bool
     tls_mode: TLSMode
     tls_certfile: typ.Optional[str]
     tls_keyfile: typ.Optional[str]
     smtp_hostname: typ.Optional[str]
     router: Router
     authenticator: typ.Optional[AuthenticatorType]
+    prefer_plain: bool = False
 
 
 class MailriseImportedCode(NamedTuple):
@@ -118,7 +119,10 @@ def load_config(logger: Logger, file: io.TextIOWrapper) -> MailriseConfig:
 
     yml_listen = yml.get('listen', {})
 
-    prefer_plain = yml.get('prefer_plain', True)
+    prefer_plain = yml.get('prefer_plain', False)
+    if not isinstance(prefer_plain, bool):
+        logger.critical('prefer_plain must be a boolean, got: %s', prefer_plain)
+        raise SystemExit(1)
 
     yml_tls = yml.get('tls', {})
     # "off" is a boolean value in YAML, so it will get parsed as False.
@@ -157,13 +161,13 @@ def load_config(logger: Logger, file: io.TextIOWrapper) -> MailriseConfig:
         logger=logger,
         listen_host=yml_listen.get('host', ''),
         listen_port=yml_listen.get('port', 8025),
-        prefer_plain=prefer_plain,
         tls_mode=tls_mode,
         tls_certfile=tls_certfile,
         tls_keyfile=tls_keyfile,
         smtp_hostname=yml_smtp.get('hostname', None),
         router=router,
-        authenticator=authenticator
+        authenticator=authenticator,
+        prefer_plain=prefer_plain
     )
 
 

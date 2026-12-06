@@ -120,6 +120,36 @@ def test_mailrise_options() -> None:
         load_config(_logger, file)
 
 
+def test_prefer_plain() -> None:
+    """Tests the prefer_plain option."""
+    file = StringIO("""
+        configs:
+          test:
+            urls:
+              - json://localhost
+    """)
+    assert load_config(_logger, file).prefer_plain is False
+
+    file = StringIO("""
+        prefer_plain: true
+        configs:
+          test:
+            urls:
+              - json://localhost
+    """)
+    assert load_config(_logger, file).prefer_plain is True
+
+    with pytest.raises(SystemExit):
+        file = StringIO("""
+            prefer_plain: "maybe"
+            configs:
+              test:
+                urls:
+                  - json://localhost
+        """)
+        load_config(_logger, file)
+
+
 def test_config_keys() -> None:
     """Tests the config key parser with both string and full email formats."""
     with pytest.raises(SystemExit):

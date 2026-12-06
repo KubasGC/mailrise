@@ -85,6 +85,39 @@ def test_multipart_nested_related() -> None:
     assert notification.body_format == apprise.NotifyFormat.HTML
 
 
+def test_prefer_plain() -> None:
+    """Tests the prefer_plain option with a Vaultwarden-style message: a
+    multipart/alternative with a text/plain part and a multipart/related
+    HTML part (issue #135)."""
+    img_name = 'bridge.jpg'
+    with open(Path(__file__).parent/img_name, 'rb') as file:
+        img_data = file.read()
+
+    msg = EmailMessage()
+    msg['From'] = 'sender@example.com'
+    msg['Subject'] = 'Prefer Plain'
+    msg.set_content('Plain text version')
+    msg.add_alternative('<strong>HTML version</strong>', subtype='html')
+    html_part = msg.get_body(preferencelist=('html',))
+    assert html_part is not None
+    html_part.add_related(img_data, maintype='image', subtype='jpeg', cid='<logo.jpg>')
+
+    notification = _parsemessage(msg, Envelope())
+    assert notification.body == '<strong>HTML version</strong>'
+    assert notification.body_format == apprise.NotifyFormat.HTML
+
+    notification = _parsemessage(msg, Envelope(), prefer_plain=True)
+    assert notification.body == 'Plain text version'
+    assert notification.body_format == apprise.NotifyFormat.TEXT
+
+    # With only an HTML body, prefer_plain falls back to HTML.
+    msg = EmailMessage()
+    msg.set_content('<p>Only HTML</p>', subtype='html')
+    notification = _parsemessage(msg, Envelope(), prefer_plain=True)
+    assert notification.body == '<p>Only HTML</p>'
+    assert notification.body_format == apprise.NotifyFormat.HTML
+
+
 def test_parseattachments() -> None:
     """Tests for email message parsing with attachments."""
     img_name = 'bridge.jpg'
